@@ -50,8 +50,9 @@ public sealed class CaptureService(PilotSettings cfg)
     // ------------------------------------------------------------------ gdi
 
     /// <summary>Full-screen (per-monitor) GDI capture. Physical pixels, virtual-screen origin.</summary>
-    Frame CaptureGdi(int monitor, Native.RECT? region = null)
+    Frame CaptureGdi(int monitor, Native.RECT? region = null, int? maxEdge = null)
     {
+        int edge = maxEdge ?? cfg.Capture.MaxEdge;   // <=0 here = FULL native resolution (no downscale)
         var mons = Monitors();
         var m = mons.Count == 0 ? null : mons[Math.Min(monitor, mons.Count - 1)];
         var (vx, vy, vw, vh) = Native.VirtualScreen();
@@ -69,7 +70,7 @@ public sealed class CaptureService(PilotSettings cfg)
                 throw PilotException.CaptureFailed("gdi: BitBlt returned false");
 
             using var bmp = Image.FromHbitmap(hBmp);
-            using var down = Downscale(bmp, cfg.Capture.MaxEdge, out double scale);
+            using var down = Downscale(bmp, edge, out double scale);
             return new Frame(Encode(down), new ShotMeta
             {
                 Width = down.Width, Height = down.Height, Scale = scale,
@@ -87,8 +88,9 @@ public sealed class CaptureService(PilotSettings cfg)
 
     // ---------------------------------------------------------- printwindow
 
-    public Frame CaptureWindow(IntPtr hwnd, string tierWanted = "printwindow")
+    public Frame CaptureWindow(IntPtr hwnd, int? maxEdge = null, string tierWanted = "printwindow")
     {
+        int edge = maxEdge ?? cfg.Capture.MaxEdge;   // <=0 here = FULL native resolution (no downscale)
         if (!Native.GetWindowRect(hwnd, out var r))
             throw PilotException.NotFound($"hwnd {hwnd:x} has no rect");
         int w = r.Right - r.Left, h = r.Bottom - r.Top;
@@ -103,7 +105,7 @@ public sealed class CaptureService(PilotSettings cfg)
             if (!Native.PrintWindow(hwnd, hDC, Native.PW_RENDERFULLCONTENT))
                 throw PilotException.CaptureFailed("printwindow: PrintWindow failed");
             using var bmp = Image.FromHbitmap(hBmp);
-            using var down = Downscale(bmp, cfg.Capture.MaxEdge, out double scale);
+            using var down = Downscale(bmp, edge, out double scale);
             return new Frame(Encode(down), new ShotMeta
             {
                 Width = down.Width, Height = down.Height, Scale = scale,
@@ -125,11 +127,11 @@ public sealed class CaptureService(PilotSettings cfg)
     // ------------------------------------------------------------- dispatch
 
     /// <summary>Ladder: cfg.prefer decides order; first success wins; tier reported honestly.</summary>
-    public Frame CaptureScreen(int monitor, Native.RECT? region = null)
+    public Frame CaptureScreen(int monitor, Native.RECT? region = null, int? maxEdge = null)
     {
         var tried = new List<string>();
         // wgc intentionally last-known-unimplemented in scaffold; P2 replaces gdi-first here.
-        try { return CaptureGdi(monitor, region); }
+        try { return CaptureGdi(monitor, region, maxEdge); }
         catch (PilotException pe) { tried.Add(pe.Code + ":" + pe.Message); }
         throw PilotException.CaptureFailed(string.Join("; ", tried));
     }
@@ -140,7 +142,7 @@ public sealed class CaptureService(PilotSettings cfg)
     {
         scale = 1;
         int longest = Math.Max(src.Width, src.Height);
-        if (longest <= maxEdge) return (Image)src.Clone();
+        if (maxEdge <= 0 || longest <= maxEdge) return (Image)src.Clone();   // <=0 => native full resolution
         scale = (double)maxEdge / longest;
         int w = Math.Max(1, (int)(src.Width * scale)), h = Math.Max(1, (int)(src.Height * scale));
         var dst = new Bitmap(w, h);

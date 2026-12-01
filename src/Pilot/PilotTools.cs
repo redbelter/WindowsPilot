@@ -85,7 +85,7 @@ public sealed class PilotTools(PilotEngine engine, ArmState arm, KillSwitch kill
         "image_url is served at the returned path (HTTP-reachable host).")]
     public Task<CallToolResult> Pilot_screenshot(
         int monitor = 0, bool marks = true,
-        [Description("longest edge px, default 1568 (vision-model sweet spot)")] int max_edge = 1568,
+        [Description("longest edge px, default 1568 (vision-model sweet spot); 0 = FULL native resolution")] int max_edge = 1568,
         [Description("jpeg quality 30-95")] int quality = 70,
         [Description("capture one window by hwnd instead of a monitor")] string? hwnd = null,
         [Description("run offline OCR and return word boxes (default on; false for pure-image shot)")] bool ocr = true) =>

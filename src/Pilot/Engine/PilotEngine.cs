@@ -150,12 +150,13 @@ public sealed class PilotEngine(
 
     public async Task<object> ScreenshotAsync(int monitor, bool marks, int maxEdge, int quality, string? hwndHex, bool ocr = true)
     {
-        maxEdge = Math.Clamp(maxEdge, 320, 4096);
+        // 0 (or omitted-><=0 after clamp floor handling) = FULL native resolution, no downscale.
+        maxEdge = maxEdge <= 0 ? 0 : Math.Clamp(maxEdge, 320, 4096);
         quality = Math.Clamp(quality, 30, 95);
 
         Frame frame;
-        if (hwndHex is not null) frame = capture.CaptureWindow(UiaService.ParseH(hwndHex));
-        else frame = capture.CaptureScreen(monitor);
+        if (hwndHex is not null) frame = capture.CaptureWindow(UiaService.ParseH(hwndHex), maxEdge);
+        else frame = capture.CaptureScreen(monitor, maxEdge: maxEdge);
 
         List<MarkDto>? picked = null;
         byte[] jpeg = frame.Jpeg;
